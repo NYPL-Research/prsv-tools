@@ -11,8 +11,6 @@ from prsv_tools.validation.validation_core import (
     parse_validation_args,
     run_validation_cli,
 )
-# Re-exported so `move_ami_linted_issues.py` continues working without edits
-from prsv_tools.utility.api import get_auth_token, get_uuids_for_title  # noqa: F401
 
 AMI_OPEX_DIR = Path("/Users/emileebuytkins/VM/pvm25/ifs/preservica/production/source/opex_AMI/")
 
