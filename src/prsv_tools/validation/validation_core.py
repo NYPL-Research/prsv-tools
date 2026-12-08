@@ -310,7 +310,6 @@ def discover_packages(
             discovered.setdefault(source_path.name, []).append(str(source_path))
 
         for root, dirs, _ in os.walk(source_path, followlinks=True):
-            # Prune subdirectories once inside a package's `data` or `tags` tree
             for d in sorted(dirs):
                 candidate = Path(root) / d
                 if config.is_pkg_dir(candidate):
@@ -1087,6 +1086,7 @@ def reconcile_preservica_folders(
     target_folder_label: str,
     credentials: str,
     logger: logging.Logger,
+    ingest_monitors: list[dict] | None = None,
 ):
     session = get_thread_session()
     uuids_to_move_to_target = []
@@ -1096,9 +1096,23 @@ def reconcile_preservica_folders(
     logger.info(f" -> Target {target_folder_label} Folder: {target_parent_uuid}")
     logger.info(f" -> Target Deletion Folder: {target_deletion_uuid}")
 
-    def is_moveable(inst: InstanceRecord) -> bool:
+    def has_active_workflow(pkg_id: str) -> bool:
+        if ingest_monitors is None:
+            return False
+        pkg_mons = prsvapi.find_package_ingest_monitors(pkg_id, ingest_monitors)
+        return any(m.get("status") in ("Running", "Pending") for m in pkg_mons)
+
+    def is_moveable(pkg_id: str, inst: InstanceRecord) -> bool:
         if inst.location != "Transient Folders":
             return True
+
+        # if no pending/running wf, treat the Transient Folder pkg as failed and skip the time check (15day)
+        if ingest_monitors is not None and not has_active_workflow(pkg_id):
+            logger.info(
+                f"Package {pkg_id}: Transient Folder instance {inst.uuid} has no active ingest workflow. Bypassing 15-day age check."
+            )
+            return True
+
         if not inst.date or inst.date == "Unknown Date":
             return False
         try:
@@ -1111,8 +1125,8 @@ def reconcile_preservica_folders(
 
     for res in sorted(processed_results, key=lambda r: r.pkg_id):
         pkg_id = res.pkg_id
-        movable_match = [i for i in res.matching_instances if is_moveable(i)]
-        movable_inv = [i for i in res.invalid_instances if is_moveable(i)]
+        movable_match = [i for i in res.matching_instances if is_moveable(pkg_id, i)]
+        movable_inv = [i for i in res.invalid_instances if is_moveable(pkg_id, i)]
 
         for i in res.matching_instances:
             if i not in movable_match:
@@ -1248,13 +1262,26 @@ def run_validation_cli(config: ValidatorConfig, args=None):
         sys.exit(1)
 
     ingest_monitors = None
-    if any(pkg_id not in previously_valid for pkg_id in discovered_packages):
+    has_unvalidated_pkgs = any(pkg_id not in previously_valid for pkg_id in discovered_packages)
+
+    if has_unvalidated_pkgs:
         try:
             logger.info("Checking Preservica Process Monitor for active and recent Ingest workflows...")
             ingest_monitors = prsvapi.get_ingest_monitors(init_token, session=get_thread_session())
             logger.info(f"Retrieved {len(ingest_monitors)} Ingest workflow monitor record(s).")
         except Exception as e:
             logger.error(f"Could not retrieve Preservica Process Monitor status (continuing without monitor check): {e}")
+    elif args.move:
+        try:
+            logger.info("All packages valid in DB; checking active Process Monitor workflows for --move Transient Folder evaluation...")
+            ingest_monitors = prsvapi.get_ingest_monitors(
+                init_token,
+                statuses=("Running", "Pending"),
+                session=get_thread_session(),
+            )
+            logger.info(f"Retrieved {len(ingest_monitors)} active Ingest workflow monitor record(s).")
+        except Exception as e:
+            logger.error(f"Could not retrieve active Process Monitor status (falling back to 15-day age check): {e}")
     else:
         logger.info("All packages in batch are already marked 'valid' in database; skipping Process Monitor check.")
 
@@ -1336,6 +1363,7 @@ def run_validation_cli(config: ValidatorConfig, args=None):
             target_folder_label=config.target_folder_label,
             credentials=args.credentials,
             logger=logger,
+            ingest_monitors=ingest_monitors,
         )
 
     write_validation_summary(
