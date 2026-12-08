@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, replace
 import pytest
 from schema import Regex, Schema
 
-import prsv_tools.ingest.validate_ingest as validate_ingest
+import prsv_tools.validation.validate_ingest as validate_ingest
 import prsv_tools.utility.api as prsvapi
 
 # set up

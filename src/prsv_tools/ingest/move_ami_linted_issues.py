@@ -176,7 +176,7 @@ def main():
             #     sys.exit()
 
         import prsv_tools.manage.create_pkg_report as create_pkg_report
-        from prsv_tools.ingest.validate_ami_ingests import (
+        from prsv_tools.utility.api import (
             get_auth_token,
             get_uuids_for_title,
         )

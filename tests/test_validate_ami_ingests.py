@@ -2,7 +2,7 @@ import os
 import pytest
 from pathlib import Path
 
-import prsv_tools.ingest.validate_ami_ingests as validate_ami
+import prsv_tools.validation.validate_ami_ingests as validate_ami
 
 @pytest.fixture
 def valid_local_package(tmp_path, mocker):
