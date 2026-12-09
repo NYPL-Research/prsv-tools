@@ -13,7 +13,7 @@ from prsv_tools.validation.validation_core import (
 
 BDAMI_UUID_PROD = "3e70b062-6e58-4dcd-84e8-e24194f3467d"
 BDAMI_UUID_TEST = "ec66e1e0-ac76-4c1a-a90f-417f82f9cfab"
-BDAMI_OPEX_DIR = Path("/Users/emileebuytkins/VM/pvm25/ifs/preservica/production/source/opex_BDAMI/")
+BDAMI_OPEX_DIR = Path("/placeholder/") # hardcoded for now, will add arg possibly
 
 
 def is_bdami_pkg_dir(path: Path) -> bool:

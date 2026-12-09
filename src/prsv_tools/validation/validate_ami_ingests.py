@@ -12,7 +12,7 @@ from prsv_tools.validation.validation_core import (
     run_validation_cli,
 )
 
-AMI_OPEX_DIR = Path("/Users/emileebuytkins/VM/pvm25/ifs/preservica/production/source/opex_AMI/")
+AMI_OPEX_DIR = Path("/placeholder/") # hardcoded for now, will add arg possibly
 
 
 def is_ami_pkg_dir(path: Path) -> bool:
